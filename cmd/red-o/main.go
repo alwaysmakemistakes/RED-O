@@ -322,8 +322,8 @@ func usage() {
 	fmt.Println(strings.TrimSpace(`RED-O — runtime threat detector
 Usage:
   red-o setup [-audit auto|off|required] [-event-namespace NAME]    # discover Kubernetes/Tetragon and generate private credentials
-  red-o up [-storage auto|jsonl|clickhouse] [-web-listen HOST:PORT]  # first-run setup and services
-  red-o down | status                       # managed components
+  red-o up [--full] [-storage auto|jsonl|clickhouse] [-web-listen HOST:PORT]  # first-run setup and services
+  red-o down [--full] | status              # managed components; --full stops managed ClickHouse
   red-o credentials [show|rotate]          # per-installation initial Web account
   red-o version [-json]                     # release and build information
   red-o doctor [-sensors configs/sensors.json] [-kubernetes] [-clickhouse] [-json]  # read-only preflight

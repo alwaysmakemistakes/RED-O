@@ -300,8 +300,12 @@ func upCommand(args []string) int {
 	fs := flag.NewFlagSet("up", flag.ContinueOnError)
 	listen := fs.String("web-listen", "127.0.0.1:8088", "Web binding (use 0.0.0.0:8088 for explicitly trusted/private networks only)")
 	storage := fs.String("storage", "auto", "auto|jsonl|clickhouse")
+	full := fs.Bool("full", false, "start ClickHouse if needed and run Detector, Ingester and Web in ClickHouse mode")
 	eventNS := fs.String("event-namespace", "", "Tetragon event namespace used only on first setup; default all")
 	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
 		return 2
 	}
 	if fs.NArg() != 0 {
@@ -310,6 +314,10 @@ func upCommand(args []string) int {
 	}
 	if *storage != "auto" && *storage != "clickhouse" && *storage != "jsonl" {
 		fmt.Fprintln(os.Stderr, "storage must be auto|clickhouse|jsonl")
+		return 2
+	}
+	if *full && *storage == "jsonl" {
+		fmt.Fprintln(os.Stderr, "--full cannot be combined with -storage jsonl")
 		return 2
 	}
 	if _, err := resolveLocalRoot(); err != nil {
@@ -336,6 +344,13 @@ func upCommand(args []string) int {
 		return 1
 	}
 	webStorage := *storage
+	if *full {
+		if err := ensureFullClickHouse(); err != nil {
+			fmt.Fprintln(os.Stderr, "up --full:", err)
+			return 1
+		}
+		webStorage = "clickhouse"
+	}
 	if webStorage == "auto" {
 		if hasClickHouse() {
 			webStorage = "clickhouse"
@@ -343,7 +358,7 @@ func upCommand(args []string) int {
 			webStorage = "jsonl"
 		}
 	}
-	if webStorage == "clickhouse" && !hasClickHouse() {
+	if !*full && webStorage == "clickhouse" && !hasClickHouse() {
 		fmt.Fprintln(os.Stderr, "ClickHouse unavailable or authentication failed; use -storage jsonl or auto")
 		return 1
 	}
@@ -371,6 +386,12 @@ func upCommand(args []string) int {
 		}
 	} else {
 		fmt.Println("JSONL-only mode: ClickHouse/Ingester not required; showing recent local events and alerts. Historical metrics and database features are unavailable.")
+	}
+	if *full {
+		if err := switchFullWebStorage(); err != nil {
+			fmt.Fprintln(os.Stderr, "web:", err)
+			return 1
+		}
 	}
 	if componentRunning("web") {
 		fmt.Println("Web already running; restart Web to change listen/storage settings")
@@ -401,8 +422,16 @@ func upCommand(args []string) int {
 	return 0
 }
 func downCommand(args []string) int {
-	if len(args) != 0 {
-		fmt.Fprintln(os.Stderr, "usage: red-o down")
+	fs := flag.NewFlagSet("down", flag.ContinueOnError)
+	full := fs.Bool("full", false, "also stop CLI-managed ClickHouse (preserve database volume)")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() != 0 {
+		fmt.Fprintln(os.Stderr, "usage: red-o down [--full]")
 		return 2
 	}
 	if _, err := resolveLocalRoot(); err != nil {
@@ -419,6 +448,12 @@ func downCommand(args []string) int {
 				fmt.Fprintln(os.Stderr, x.name, err)
 				return 1
 			}
+		}
+	}
+	if *full {
+		if err := stopFullClickHouse(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
 		}
 	}
 	return 0

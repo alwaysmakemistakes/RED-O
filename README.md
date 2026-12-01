@@ -42,6 +42,15 @@ cd RED-O
 При первом запуске `up` находит готовые Pod Tetragon в Kubernetes, создаёт локальный файл `configs/sensors.json`, настраивает Detector и Web, а также создаёт приватный `.env` со случайным паролем администратора. Если обнаружен читаемый локальный Audit log, добавляет Audit-сенсор. При доступном ClickHouse запускается Ingester; иначе Web читает недавние JSONL-события. 
 **`up` не устанавливает Tetragon, TracingPolicy или Kubernetes Audit.**
 
+Для полного запуска с ClickHouse и Ingester (нужны Docker Engine и Docker Compose v2 с правами доступа к Docker):
+
+```bash
+./bin/red-o up --full
+```
+
+CLI использует `deployments/clickhouse/compose.yaml`, ожидает успешный SQL-запрос с учётными данными из `.env` (переменные окружения имеют приоритет), затем запускает Detector, Ingester и Web в режиме ClickHouse. Доступная БД переиспользуется; при ошибке запуска или авторизации перехода в JSONL не происходит. Уже работающий Web в JSONL-режиме перезапускается с настройками текущей команды `up`.
+
+
 ### 3. Web UI
 
 ```bash
@@ -68,6 +77,7 @@ ssh -L 8088:127.0.0.1:8088 USER@SERVER_IP
 ./bin/red-o web logs
 ./bin/red-o credentials rotate       # смена пароля, затем перезапустите Web
 ./bin/red-o down                     # остановка управляемых процессов
+./bin/red-o down --full              # также остановить ClickHouse, запущенный CLI; том сохраняется
 ```
 
 Если Pod Tetragon изменились, после остановки можно обновить обнаруженные сенсоры:
