@@ -1,7 +1,7 @@
 apiVersion: cilium.io/v1alpha1
 kind: TracingPolicy
 metadata:
-  name: lab-file-access
+  name: red-o-file-access
 spec:
   kprobes:
     - call: security_file_permission
